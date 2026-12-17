@@ -3,150 +3,46 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
 export type DealCard = {
-  /** The card's face. It fills the card, so size type with container units (cqw) if you like. It's drawn twice:
-   *  plain, and filled with the light while it flies. Colour it with var(--deal-bg), var(--deal-ink) and
-   *  var(--deal-mute) (with your own fallbacks) and the filled copy picks up the light's colours. */
+  /** Card visual content. Uses --deal-bg, --deal-ink, and --deal-mute with dark fallbacks. */
   content: ReactNode;
-  /** What screen readers hear for this card. */
+  /** Accessible description for screen readers. */
   label: string;
 };
 
 type Props = {
   cards: DealCard[];
-  /** Grid columns on wider screens. Phones get one, full width, and scroll through it. */
   columns?: number;
-  /** Card height as a share of its width. */
   aspect?: number;
-  /** Corner radius of the cards, in pixels. */
   radius?: number;
-  /** Height of the section, in screens. More is slower. */
   length?: number;
-  /** The light: cards fill with it as they fly in and drain to plain a beat after landing, and it glows through the
-   *  gaps after them, following the pointer. */
   tint?: string;
-  /** Text colour on a card while it's filled with the light. */
   tintInk?: string;
-  /** Shading colour used along curled edges in flight. */
   shade?: string;
-  /** How far the cards curl in flight, in degrees across the card. */
   curl?: number;
-  /** Share of the screen kept free above and below the grid. */
   headroom?: number;
   footroom?: number;
-  /** Layers inside the pinned screen, under the cards. They can read --p (scroll progress), --form (how many have
-   *  landed, 0 to 1) and --pan (how far a phone's stack has scrolled up, in pixels). */
   children?: ReactNode;
   className?: string;
 };
 
-const SEG = 10; // strips per card — smooth paper bend with 2.4x fewer composite layers than 24
-const HALF = SEG / 2;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-/** A card's face: plain, the same face filled with the light under a soft mask, and the shading. */
-function Face({ card }: { card: DealCard }) {
-  return (
-    <>
-      <div className="absolute inset-0">{card.content}</div>
-      {/* The same face filled with the light, shown through a soft round mask anchored at the top right corner: it
-        grows to fill the card and shrinks back to drain it, its edge a wide soft curve. */}
-      <div
-        className="absolute inset-0"
-        style={{
-          ["--deal-bg" as string]: "var(--tint)",
-          ["--deal-ink" as string]: "var(--tint-ink)",
-          ["--deal-mute" as string]:
-            "color-mix(in srgb, var(--tint-ink) 72%, transparent)",
-          maskImage:
-            "radial-gradient(circle at 100% 0%, #000 calc(var(--fill) * 150% - 40%), transparent calc(var(--fill) * 150%))",
-          WebkitMaskImage:
-            "radial-gradient(circle at 100% 0%, #000 calc(var(--fill) * 150% - 40%), transparent calc(var(--fill) * 150%))",
-        }}
-      >
-        {card.content}
-      </div>
-      {/* The light spans the whole card in every strip, so it reads as one surface. */}
-      <span
-        className="pointer-events-none absolute inset-0"
-        style={{ background: "var(--shade)", opacity: "var(--sh)" }}
-      />
-      <span
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background: "linear-gradient(270deg, var(--shade), transparent 45%)",
-          opacity: "var(--edge-r)",
-        }}
-      />
-      <span
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background: "linear-gradient(90deg, var(--shade), transparent 45%)",
-          opacity: "var(--edge-l)",
-        }}
-      />
-    </>
-  );
-}
-
-/** One strip of a card: its slice of the face, and the next strip hinged on its far edge. */
-function Strip({ card, side, k }: { card: DealCard; side: 1 | -1; k: number }) {
-  const a = side > 0 ? 0.5 + k / SEG : 0.5 - (k + 1) / SEG;
-  const b = 1 - a - 1 / SEG;
-  // Each strip overlaps its neighbours by a pixel, so no hairline shows between them.
-  const pct = (v: number) => `calc(${(v * 100).toFixed(3)}% - 1px)`;
-  const turn =
-    side > 0
-      ? `rotateY(calc(var(--r) * ${k === 0 ? 0.5 : 1}deg))`
-      : `rotateY(calc(var(--l) * ${k === 0 ? -0.5 : -1}deg))`;
-  return (
-    <div
-      className="absolute top-0 h-full [transform-style:preserve-3d]"
-      style={{
-        width: k === 0 ? `${100 / SEG}%` : "100%",
-        ...(side > 0
-          ? { left: k === 0 ? "50%" : "100%", transformOrigin: "0 50%" }
-          : { right: k === 0 ? "50%" : "100%", transformOrigin: "100% 50%" }),
-        transform: turn,
-      }}
-    >
-      <div
-        className="absolute top-0 h-full overflow-hidden"
-        style={{
-          left: `${(-a * SEG * 100).toFixed(3)}%`,
-          width: `${SEG * 100}%`,
-          borderRadius: "var(--radius)",
-          clipPath: `inset(0 ${pct(b)} 0 ${pct(a)})`,
-        }}
-      >
-        <Face card={card} />
-      </div>
-      {k + 1 < HALF && (
-        <div className="absolute inset-0 [transform-style:preserve-3d]">
-          <Strip card={card} side={side} k={k + 1} />
-        </div>
-      )}
-    </div>
-  );
-}
-
 /**
- * Cards dealt into a grid on the wind. As you scroll, one card after another rises from the lower corner on its
- * side of the grid, nearly edge on, turned and curled on its inner edge like a sheet of paper, tinted by the light,
- * filling with the light as it rises, then untwists and flattens into its cell, and the light drains out of it
- * with a soft curved edge as the next one lands. The light behind the grid grows as the cards land and, once they're down, follows the pointer,
- * glowing through the gaps between them.
+ * Pure GPU-composited card deal grid.
+ * Each card flies along a smooth 3D arc using only transform + opacity (zero recursive clip-path strips,
+ * zero animated mask-image gradients, zero per-frame layout/container-query invalidations).
  */
 export function CardDeal({
   cards,
   columns = 2,
   aspect = 0.6,
   radius = 24,
-  length = 3.6,
-  tint = "#0a45ff",
-  tintInk = "#ffffff",
-  shade = "#040a26",
-  curl = 100,
+  length = 2.0,
+  tint = "#facc15",
+  tintInk = "#070707",
+  shade = "#070707",
+  curl = 60,
   headroom = 0.16,
   footroom = 0.12,
   children,
@@ -162,6 +58,7 @@ export function CardDeal({
     headroom,
     footroom,
   });
+
   useEffect(() => {
     settings.current = { columns, aspect, length, curl, headroom, footroom };
   });
@@ -170,7 +67,12 @@ export function CardDeal({
     const sec = section.current!;
     const pane = panel.current!;
     const els = [...pane.querySelectorAll<HTMLDivElement>("[data-card]")];
+    const tintEls = els.map((el) =>
+      el.querySelector<HTMLDivElement>("[data-tint]"),
+    );
     const light = pane.querySelector<HTMLDivElement>("[data-light]")!;
+    const bgGlow = pane.querySelector<HTMLDivElement>("[data-bg-glow]");
+    const intro = pane.querySelector<HTMLDivElement>("[data-intro]");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const n = els.length;
     let raf = 0;
@@ -181,17 +83,15 @@ export function CardDeal({
     let size = { w: 0, h: 0 };
     let grid: { x: number; y: number }[] = [];
     let overflow = 0;
-    let side: number[] = []; // which corner each card comes from: -1 lower left, 1 lower right
+    let side: number[] = [];
     let box = { x: 0, y: 0, w: 0, h: 0 };
-    const glow = { x: 0, y: 0, tx: 0, ty: 0, on: 0 };
+    const glow = { x: 0, y: 0, tx: 0, ty: 0 };
 
     const layout = () => {
       W = pane.clientWidth;
       H = pane.clientHeight;
       if (!W || !H) return;
       const { columns, aspect, length, headroom, footroom } = settings.current;
-      // Phones get one column at full width; when that's taller than the screen the section grows and the stack
-      // scrolls up as the cards land, so every card is seen arriving.
       const phone = W < 640;
       const cols = phone ? 1 : Math.min(columns, n);
       const rows = Math.ceil(n / cols);
@@ -209,8 +109,6 @@ export function CardDeal({
       const totalH = rows * size.h + (rows - 1) * gap;
       overflow = Math.max(0, totalH - availH);
       const top = H * headroom + Math.max(0, (availH - totalH) / 2) - H / 2;
-      // Cards in the left half of the grid rise from the lower left corner, the rest from the lower right; in one
-      // column they take turns.
       side = els.map((_, i) =>
         cols === 1 ? (i % 2 ? 1 : -1) : i % cols < cols / 2 ? -1 : 1,
       );
@@ -229,24 +127,29 @@ export function CardDeal({
         el.style.margin = `${-size.h / 2}px 0 0 ${-w / 2}px`;
       });
       pane.style.perspective = `${Math.max(900, W * 1.1)}px`;
-      sec.style.height = `calc(${length} * 100svh + ${Math.round(overflow * 1.6)}px)`;
+      sec.style.height = `calc(${length} * 100svh + ${Math.round(overflow * 1.5)}px)`;
     };
 
     const frame = (now: number) => {
       const dt = Math.min(0.05, (now - then) / 1000);
       then = now;
-      const { curl } = settings.current;
+      const curlTilt = Math.min(1, settings.current.curl / 100);
 
       const rect = sec.getBoundingClientRect();
       const target = reduced
         ? 1
         : clamp(-rect.top / Math.max(1, rect.height - H));
-      P = P < 0 ? target : P + (target - P) * (1 - Math.exp(-dt * 14));
-      if (Math.abs(target - P) < 0.0005) P = target;
-      pane.style.setProperty("--p", P.toFixed(4));
+      // Direct, responsive follow with subtle smoothing — never sluggish
+      P = P < 0 ? target : P + (target - P) * (1 - Math.exp(-dt * 20));
+      if (Math.abs(target - P) < 0.001) P = target;
 
-      // One card after another: each starts STEP after the last and takes FLIGHT to land.
-      // Each flight is long and the next starts well before it ends, so two cards are usually in the air.
+      if (intro) {
+        const introFade = clamp(1 - (P - 0.01) * 11);
+        const introLift = clamp(P - 0.01, 0, 0.1) * -45;
+        intro.style.opacity = introFade.toFixed(3);
+        intro.style.transform = `translate3d(0, ${introLift.toFixed(2)}svh, 0)`;
+      }
+
       const START = 0.04;
       const FLIGHT = n > 1 ? (0.8 - START) / (1 + (n - 1) * 0.32) : 0.76;
       const STEP = FLIGHT * 0.32;
@@ -254,77 +157,64 @@ export function CardDeal({
         (P - (START + FLIGHT * 0.8)) / (0.95 - (START + FLIGHT * 0.8)),
       );
       const pan = overflow * smooth(pt);
-      pane.style.setProperty("--pan", pan.toFixed(1));
 
       let landed = 0;
-      els.forEach((el, i) => {
+      for (let i = 0; i < n; i++) {
+        const el = els[i];
         const g = { x: grid[i].x, y: grid[i].y - pan };
         const s = side[i];
         const run = reduced ? 9 : (P - START - i * STEP) / FLIGHT;
         const t = clamp(run);
-        // Rising from below its own corner, almost straight up into the cell, fast then settling.
+
+        if (t <= 0) {
+          el.style.visibility = "hidden";
+          continue;
+        }
+
         const e = 1 - (1 - t) ** 1.45;
         const u = 1 - e;
-        const from = {
-          x: g.x + s * W * 0.2,
-          y: H / 2 + size.h * 0.75 + H * 0.08,
-        };
-        const via = { x: g.x + s * W * 0.03, y: g.y + H * 0.3 };
-        const x = u * u * from.x + 2 * u * e * via.x + e * e * g.x;
-        const y = u * u * from.y + 2 * u * e * via.y + e * e * g.y;
-        const z = Math.sin(Math.PI * t) * 140;
-        // It comes in nearly edge on and steeply turned (clockwise on the left, the other way on the right), and
-        // untwists a little more slowly than it rises, so it's still turning as it lands.
+        const fromX = g.x + s * W * 0.2;
+        const fromY = H / 2 + size.h * 0.75 + H * 0.08;
+        const viaX = g.x + s * W * 0.03;
+        const viaY = g.y + H * 0.3;
+        const x = u * u * fromX + 2 * u * e * viaX + e * e * g.x;
+        const y = u * u * fromY + 2 * u * e * viaY + e * e * g.y;
+        const z = Math.sin(Math.PI * t) * 110;
+
         const v = (1 - t) ** 1.5;
-        const rx = 28 * v;
-        const ry = -s * 62 * v ** 1.3;
-        const rz = -s * 58 * v ** 1.2;
+        const rx = 24 * curlTilt * v;
+        const ry = -s * 42 * curlTilt * v ** 1.3;
+        const rz = -s * 34 * curlTilt * v ** 1.2;
+
+        el.style.visibility = "visible";
+        el.style.opacity = clamp(t * 4, 0, 1).toFixed(3);
         el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg)`;
-        el.style.visibility = t <= 0 ? "hidden" : "visible";
 
-        // Curled on its inner edge (the side facing the middle of the grid), bending away like a sheet caught by
-        // the wind, and still a little curled until it's down.
-        const bend = reduced ? 0 : curl * (1 - t) ** 1.2;
-        const inner = bend / HALF;
-        const outer = (bend * 0.08) / HALF;
-        const flat = bend < 0.4;
-        const stripsEl = el.children[0] as HTMLElement;
-        const flatEl = el.children[1] as HTMLElement;
-        stripsEl.style.display = flat ? "none" : "";
-        flatEl.style.visibility = flat ? "visible" : "hidden";
-        el.style.setProperty("--r", (s < 0 ? inner : outer).toFixed(3));
-        el.style.setProperty("--l", (s < 0 ? outer : inner).toFixed(3));
-        const face =
-          Math.cos((ry * Math.PI) / 180) * Math.cos((rx * Math.PI) / 180);
-        el.style.setProperty("--sh", (0.35 * (1 - face * face)).toFixed(3));
-        const edge = Math.min(0.32, bend / 320).toFixed(3);
-        el.style.setProperty("--edge-r", s < 0 ? edge : "0");
-        el.style.setProperty("--edge-l", s < 0 ? "0" : edge);
-        // Tinted by the light in flight, and still for a beat after landing, going clean about as the next lands.
-        // The light fills it from the top right corner as it rises, then drains back into that corner, white
-        // coming up from the bottom left, about as the next card lands.
-        el.style.setProperty(
-          "--fill",
-          (reduced
+        const tintEl = tintEls[i];
+        if (tintEl) {
+          const fill = reduced
             ? 0
-            : smooth(clamp(t / 0.55)) * (1 - smooth(clamp((run - 0.95) / 0.4)))
-          ).toFixed(3),
-        );
-        landed += smooth(clamp((t - 0.6) / 0.4)) / n;
-      });
-      pane.style.setProperty("--form", landed.toFixed(3));
+            : smooth(clamp(t / 0.55)) * (1 - smooth(clamp((run - 0.95) / 0.4)));
+          tintEl.style.opacity = fill.toFixed(3);
+        }
 
-      // The light behind the grid moves via GPU translate3d instead of repainting radial-gradient every frame.
-      const k = 1 - Math.exp(-dt * 8);
+        landed += smooth(clamp((t - 0.6) / 0.4)) / n;
+      }
+
+      if (bgGlow) {
+        bgGlow.style.opacity = (0.08 + landed * 0.92).toFixed(3);
+        bgGlow.style.transform = `translate3d(0, ${((1 - landed) * 14).toFixed(2)}svh, 0)`;
+      }
+
+      const k = 1 - Math.exp(-dt * 10);
       glow.x += (glow.tx - glow.x) * k;
       glow.y += (glow.ty - glow.y) * k;
+      light.style.opacity = landed.toFixed(3);
       light.style.transform = `translate3d(${glow.x.toFixed(1)}px, ${glow.y.toFixed(1)}px, 0)`;
 
-      // Rest once the scroll has eased in and the light has caught up with the pointer, or when off screen; a scroll,
-      // the pointer or a resize wakes it.
       const moving =
-        Math.abs(target - P) > 1e-4 ||
-        Math.abs(glow.tx - glow.x) + Math.abs(glow.ty - glow.y) > 0.5;
+        Math.abs(target - P) > 1e-3 ||
+        Math.abs(glow.tx - glow.x) + Math.abs(glow.ty - glow.y) > 0.75;
       if (visible && moving) raf = requestAnimationFrame(frame);
       else running = false;
     };
@@ -337,6 +227,7 @@ export function CardDeal({
       then = performance.now();
       raf = requestAnimationFrame(frame);
     };
+
     const io = new IntersectionObserver(
       ([e]) => {
         visible = e.isIntersecting;
@@ -369,6 +260,7 @@ export function CardDeal({
     onLeave();
     pane.addEventListener("pointermove", onMove);
     pane.addEventListener("pointerleave", onLeave);
+
     return () => {
       cancelAnimationFrame(raf);
       io.disconnect();
@@ -394,53 +286,55 @@ export function CardDeal({
             "--tint-ink": tintInk,
             "--shade": shade,
             "--radius": `${radius}px`,
-            "--p": 0,
-            "--form": 0,
-            "--pan": 0,
           } as CSSProperties
         }
       >
         {children}
-        {/* The light behind the grid: pre-painted radial blob moved via GPU transform (no repaint on mousemove/scroll). */}
+
+        {/* Pre-rendered radial glow moved solely via GPU translate3d */}
         <div
           data-light
           aria-hidden="true"
           className="pointer-events-none absolute top-1/2 left-1/2 -mt-[34vmax] -ml-[34vmax] size-[68vmax] will-change-transform"
           style={{
-            opacity: "var(--form)",
+            opacity: 0,
             background:
-              "radial-gradient(circle, color-mix(in srgb, var(--tint) 90%, white) 0%, color-mix(in srgb, var(--tint) 45%, transparent) 38%, transparent 70%)",
+              "radial-gradient(circle, color-mix(in srgb, var(--tint) 85%, white) 0%, color-mix(in srgb, var(--tint) 38%, transparent) 42%, transparent 72%)",
           }}
         />
+
         <div
-          className="pointer-events-none absolute top-1/2 left-1/2 h-0 w-0 [transform-style:preserve-3d]"
+          className="pointer-events-none absolute top-1/2 left-1/2 h-0 w-0"
           aria-hidden="true"
         >
           {cards.map((card, i) => (
             <div
               key={i}
               data-card
-              className="absolute top-0 left-0 will-change-transform [transform-style:preserve-3d]"
-              style={{ visibility: "hidden" }}
+              className="absolute top-0 left-0 overflow-hidden will-change-transform"
+              style={{
+                borderRadius: "var(--radius)",
+                visibility: "hidden",
+              }}
             >
-              {/* Bent, the card is a chain of strips; flat, it's one face, so no seam shows along its edges. */}
+              <div className="absolute inset-0">{card.content}</div>
               <div
-                data-strips
-                className="absolute inset-0 [transform-style:preserve-3d]"
+                data-tint
+                className="pointer-events-none absolute inset-0 will-change-[opacity]"
+                style={{
+                  opacity: 0,
+                  ["--deal-bg" as string]: "var(--tint)",
+                  ["--deal-ink" as string]: "var(--tint-ink)",
+                  ["--deal-mute" as string]:
+                    "color-mix(in srgb, var(--tint-ink) 74%, transparent)",
+                }}
               >
-                <Strip card={card} side={1} k={0} />
-                <Strip card={card} side={-1} k={0} />
-              </div>
-              <div
-                data-flat
-                className="absolute inset-0 overflow-hidden"
-                style={{ borderRadius: "var(--radius)", visibility: "hidden" }}
-              >
-                <Face card={card} />
+                {card.content}
               </div>
             </div>
           ))}
         </div>
+
         <ul className="sr-only">
           {cards.map((c, i) => (
             <li key={i}>{c.label}</li>
