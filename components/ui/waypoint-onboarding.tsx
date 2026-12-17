@@ -345,7 +345,7 @@ function Stamp({ kind, top, date, sub, style }: { kind: StampKind; top: string; 
           <path d="M8 6 H104 L114 16 V94 H8 Z" strokeWidth="2.6" />
           <path d="M14 12 H101 L108 19 V88 H14 Z" strokeWidth="1.1" />
           <circle cx="30" cy="30" r="10" strokeWidth="1.6" />
-          <text x="30" y="34.5" textAnchor="middle" fill="currentColor" stroke="none" fontSize="12" fontWeight="700" fontFamily={mono}>H</text>
+          <text x="30" y="34.5" textAnchor="middle" fill="currentColor" stroke="none" fontSize="12" fontWeight="700" fontFamily={mono}>A</text>
           <text x="48" y="28" fill="currentColor" stroke="none" fontSize="8.5" fontWeight="700" letterSpacing="1" fontFamily={mono}>{top}</text>
           <text x="22" y="62" className="red" stroke="none" fontSize="17" fontWeight="700" letterSpacing="2" fontFamily={mono}>{date}</text>
           <path d="M20 72 H44 V86 H20 Z M25 79 H39 M34 75 L39 79 L34 83" strokeWidth="1.4" />
@@ -478,7 +478,7 @@ function Scenes(onSelectShot: (shot: ShotInfo) => void) {
         <span className="wo-date">Core Service · 01 &amp; 07</span>
         <Chip lines={["Brand Approval", "& Ungating"]} />
         <Pin>100+ Brands · US &amp; MX</Pin>
-        <Stamp kind="port" top="HASNAIN RAZA" date="EST. 2015" sub="WHOLESALE" style={st(2, 62, 50, -8)} />
+        <Stamp kind="port" top="BRAND DESK" date="EST. 2015" sub="WHOLESALE" style={st(2, 62, 50, -8)} />
         <Stamp kind="ring" top="COMPLIANT · VERIFIED ·" date="212" style={st(52, 58, 44, 16)} />
       </Card>
       <Card x={4} y={54} w={30} h={34} r={6} z={14} cls="wo-lilac wo-c">
@@ -614,39 +614,23 @@ function Scenes(onSelectShot: (shot: ShotInfo) => void) {
           </span>
         </span>
       </Card>
-      <Card x={44} y={6} w={54} h={42} r={2} z={22} cls="wo-shot" front onClick={() => onSelectShot(SHOTS.breakdown)}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- Seller Central Account Health Breakdown proof */}
-        <img
-          src={SHOTS.breakdown.src}
-          alt={SHOTS.breakdown.alt}
-          draggable={false}
-          className="wo-shot-img"
-        />
-        <span className="wo-shot-zoom">
-          <ZoomIn /> View
+      <Card x={52} y={9} w={47} h={22} r={0} z={22} cls="wo-glass wo-notif" front>
+        <span className="wo-app">
+          <span className="wo-icon">A</span>
+          <span className="wo-caps">Seller Central</span>
         </span>
-        <div className="wo-shot-bar">
-          <strong>Store Health</strong>
-          <span>US 228 · MX 200</span>
-        </div>
+        <strong>Account Health Verified</strong>
+        <span className="wo-sub">US 228 · MX 200 · 0% ODR</span>
       </Card>
-      <Card x={46} y={50} w={52} h={42} r={-2} z={28} cls="wo-shot" front onClick={() => onSelectShot(SHOTS.sales)}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- Seller Central Sales Snapshot proof */}
-        <img
-          src={SHOTS.sales.src}
-          alt={SHOTS.sales.alt}
-          draggable={false}
-          className="wo-shot-img"
-        />
-        <span className="wo-shot-zoom">
-          <ZoomIn /> View
+      <Card x={52} y={34} w={47} h={22} r={0} z={26} cls="wo-glass wo-notif" front>
+        <span className="wo-app">
+          <span className="wo-icon">FBA</span>
+          <span className="wo-caps">Wholesale Ops</span>
         </span>
-        <div className="wo-shot-bar">
-          <strong>Marketplace Growth</strong>
-          <span>$18,969.64</span>
-        </div>
+        <strong>50+ Storefronts Active</strong>
+        <span className="wo-sub">100+ Brands · 20+ Exclusive</span>
       </Card>
-      <Card x={6} y={64} w={30} h={30} r={4} z={32} cls="wo-paper" front>
+      <Card x={63} y={60} w={29} h={34} r={4} z={32} cls="wo-paper" front>
         <svg className="wo-qr" viewBox="-1 -1 23 23" aria-hidden="true">
           <path d={QR} fill="#151515" fillRule="evenodd" />
         </svg>
