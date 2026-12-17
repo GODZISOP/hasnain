@@ -39,7 +39,7 @@ type Props = {
   className?: string;
 };
 
-const SEG = 24; // strips per card, so the curl reads as one smooth bend
+const SEG = 10; // strips per card — smooth paper bend with 2.4x fewer composite layers than 24
 const HALF = SEG / 2;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -188,6 +188,7 @@ export function CardDeal({
     const layout = () => {
       W = pane.clientWidth;
       H = pane.clientHeight;
+      if (!W || !H) return;
       const { columns, aspect, length, headroom, footroom } = settings.current;
       // Phones get one column at full width; when that's taller than the screen the section grows and the stack
       // scrolls up as the cards land, so every card is seen arriving.
@@ -240,7 +241,8 @@ export function CardDeal({
       const target = reduced
         ? 1
         : clamp(-rect.top / Math.max(1, rect.height - H));
-      P = P < 0 ? target : P + (target - P) * (1 - Math.exp(-dt * 7));
+      P = P < 0 ? target : P + (target - P) * (1 - Math.exp(-dt * 14));
+      if (Math.abs(target - P) < 0.0005) P = target;
       pane.style.setProperty("--p", P.toFixed(4));
 
       // One card after another: each starts STEP after the last and takes FLIGHT to land.
@@ -285,9 +287,11 @@ export function CardDeal({
         const bend = reduced ? 0 : curl * (1 - t) ** 1.2;
         const inner = bend / HALF;
         const outer = (bend * 0.08) / HALF;
-        const flat = bend < 0.25;
-        (el.children[0] as HTMLElement).style.visibility = flat ? "hidden" : "";
-        (el.children[1] as HTMLElement).style.visibility = flat ? "" : "hidden";
+        const flat = bend < 0.4;
+        const stripsEl = el.children[0] as HTMLElement;
+        const flatEl = el.children[1] as HTMLElement;
+        stripsEl.style.display = flat ? "none" : "";
+        flatEl.style.visibility = flat ? "visible" : "hidden";
         el.style.setProperty("--r", (s < 0 ? inner : outer).toFixed(3));
         el.style.setProperty("--l", (s < 0 ? outer : inner).toFixed(3));
         const face =
@@ -310,13 +314,11 @@ export function CardDeal({
       });
       pane.style.setProperty("--form", landed.toFixed(3));
 
-      // The light behind the grid: it follows the pointer once the cards are down, and rests in the middle when
-      // the pointer is away.
-      const k = 1 - Math.exp(-dt * 6);
+      // The light behind the grid moves via GPU translate3d instead of repainting radial-gradient every frame.
+      const k = 1 - Math.exp(-dt * 8);
       glow.x += (glow.tx - glow.x) * k;
       glow.y += (glow.ty - glow.y) * k;
-      light.style.setProperty("--gx", `${(W / 2 + glow.x).toFixed(1)}px`);
-      light.style.setProperty("--gy", `${(H / 2 + glow.y).toFixed(1)}px`);
+      light.style.transform = `translate3d(${glow.x.toFixed(1)}px, ${glow.y.toFixed(1)}px, 0)`;
 
       // Rest once the scroll has eased in and the light has caught up with the pointer, or when off screen; a scroll,
       // the pointer or a resize wakes it.
@@ -399,15 +401,15 @@ export function CardDeal({
         }
       >
         {children}
-        {/* The light behind the grid: grows as the cards land, follows the pointer, shows through the gaps. */}
+        {/* The light behind the grid: pre-painted radial blob moved via GPU transform (no repaint on mousemove/scroll). */}
         <div
           data-light
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
+          className="pointer-events-none absolute top-1/2 left-1/2 -mt-[34vmax] -ml-[34vmax] size-[68vmax] will-change-transform"
           style={{
             opacity: "var(--form)",
             background:
-              "radial-gradient(circle 34vmax at var(--gx, 50%) var(--gy, 50%), color-mix(in srgb, var(--tint) 90%, white) 0%, color-mix(in srgb, var(--tint) 45%, transparent) 38%, transparent 70%)",
+              "radial-gradient(circle, color-mix(in srgb, var(--tint) 90%, white) 0%, color-mix(in srgb, var(--tint) 45%, transparent) 38%, transparent 70%)",
           }}
         />
         <div

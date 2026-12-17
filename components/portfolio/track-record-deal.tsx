@@ -54,17 +54,17 @@ export function TrackRecordDeal() {
         tint="#facc15"
         tintInk="#070707"
         shade="#070707"
-        curl={95}
-        length={2.8}
+        curl={65}
+        length={2.2}
         radius={22}
       >
         {/* Black stage with warm golden bloom rising as cards land */}
         <div className="absolute inset-0 bg-[#070707]" />
         <div
-          className="absolute inset-x-[-20%] bottom-0 h-[110svh]"
+          className="pointer-events-none absolute inset-x-[-20%] bottom-0 h-[110svh] will-change-transform"
           style={{
             opacity: "calc(0.08 + var(--form) * 0.92)",
-            translate: "0 calc((1 - var(--form)) * 18svh)",
+            transform: "translate3d(0, calc((1 - var(--form)) * 14svh), 0)",
           }}
         >
           <div className="absolute inset-0 bg-[radial-gradient(55%_62%_at_50%_100%,rgba(254,240,138,0.45)_0%,rgba(250,204,21,0.28)_24%,rgba(202,138,4,0.16)_46%,rgba(7,7,7,0.85)_74%,transparent_96%)]" />
@@ -79,8 +79,7 @@ export function TrackRecordDeal() {
           <div
             style={{
               opacity: "clamp(0, 1 - (var(--p) - 0.01) * 11, 1)",
-              translate: "0 calc(clamp(0, var(--p) - 0.01, 0.1) * -60svh)",
-              filter: "blur(calc(clamp(0, var(--p) - 0.01, 0.1) * 60px))",
+              transform: "translate3d(0, calc(clamp(0, var(--p) - 0.01, 0.1) * -45svh), 0)",
             }}
           >
             <p className="font-mono text-xs tracking-[0.2em] text-[#facc15] uppercase">
